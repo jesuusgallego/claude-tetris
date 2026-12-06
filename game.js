@@ -39,6 +39,19 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const gameoverMenu = document.getElementById('gameover-menu');
+const pauseMenu = document.getElementById('pause-menu');
+const controlsMenu = document.getElementById('controls-menu');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseRestartBtn = document.getElementById('pause-restart-btn');
+const controlsBtn = document.getElementById('controls-btn');
+const backBtn = document.getElementById('back-btn');
+const startLevelSelect = document.getElementById('start-level');
+
+const MAX_START_LEVEL = 10;
+const RESUME_GUARD_MS = 200;
+let startLevel = 1;
+let inputBlockedUntil = 0;
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
@@ -106,8 +119,8 @@ function clearLines() {
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
-    dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+    level = startLevel + Math.floor(lines / 10);
+    dropInterval = intervalForLevel(level);
     updateHUD();
   }
 }
@@ -218,11 +231,20 @@ function drawNext() {
       drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
 }
 
+function intervalForLevel(lvl) {
+  return Math.max(100, 1000 - (lvl - 1) * 90);
+}
+
+function showMenu(menu) {
+  for (const m of [gameoverMenu, pauseMenu, controlsMenu]) m.classList.toggle('hidden', m !== menu);
+}
+
 function endGame() {
   gameOver = true;
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+  showMenu(gameoverMenu);
   overlay.classList.remove('hidden');
 }
 
@@ -231,12 +253,16 @@ function togglePause() {
   paused = !paused;
   if (!paused) {
     overlay.classList.add('hidden');
+    if (document.activeElement) document.activeElement.blur();
+    inputBlockedUntil = performance.now() + RESUME_GUARD_MS;
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
     overlayTitle.textContent = 'PAUSA';
     overlayScore.textContent = '';
+    startLevelSelect.value = startLevel;
+    showMenu(pauseMenu);
     overlay.classList.remove('hidden');
   }
 }
@@ -261,23 +287,37 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  level = startLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = intervalForLevel(level);
   dropAccum = 0;
   lastTime = performance.now();
   next = randomPiece();
   spawn();
   updateHUD();
   overlay.classList.add('hidden');
+  if (document.activeElement) document.activeElement.blur();
+  inputBlockedUntil = performance.now() + RESUME_GUARD_MS;
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (e.repeat) return;
+    if (paused && e.code === 'Escape' && !controlsMenu.classList.contains('hidden')) {
+      showMenu(pauseMenu);
+      return;
+    }
+    togglePause();
+    return;
+  }
   if (paused || gameOver) return;
+  if (performance.now() < inputBlockedUntil) {
+    if (e.code === 'Space') e.preventDefault();
+    return;
+  }
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
@@ -300,6 +340,18 @@ document.addEventListener('keydown', e => {
   updateHUD();
 });
 
+for (let l = 1; l <= MAX_START_LEVEL; l++) {
+  startLevelSelect.add(new Option(l, l));
+}
+startLevelSelect.addEventListener('change', () => {
+  startLevel = parseInt(startLevelSelect.value, 10) || 1;
+  startLevelSelect.blur();
+});
+
 restartBtn.addEventListener('click', init);
+pauseRestartBtn.addEventListener('click', init);
+resumeBtn.addEventListener('click', togglePause);
+controlsBtn.addEventListener('click', () => showMenu(controlsMenu));
+backBtn.addEventListener('click', () => showMenu(pauseMenu));
 
 init();

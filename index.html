@@ -48,7 +48,31 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
-        <button id="restart-btn">Reiniciar</button>
+
+        <div id="gameover-menu" class="menu">
+          <button id="restart-btn" class="btn">Reiniciar</button>
+        </div>
+
+        <div id="pause-menu" class="menu hidden">
+          <button id="resume-btn" class="btn">Reanudar</button>
+          <button id="pause-restart-btn" class="btn secondary">Reiniciar</button>
+          <button id="controls-btn" class="btn secondary">Ver controles</button>
+          <label class="level-select">
+            <span>Nivel inicial</span>
+            <select id="start-level"></select>
+          </label>
+        </div>
+
+        <div id="controls-menu" class="menu hidden">
+          <ul class="controls-list">
+            <li><span><kbd>←</kbd><kbd>→</kbd></span> mover</li>
+            <li><span><kbd>↑</kbd> <kbd>X</kbd></span> rotar</li>
+            <li><span><kbd>↓</kbd></span> bajar</li>
+            <li><span><kbd>Space</kbd></span> caída</li>
+            <li><span><kbd>P</kbd> <kbd>Esc</kbd></span> pausa</li>
+          </ul>
+          <button id="back-btn" class="btn secondary">Volver</button>
+        </div>
       </div>
     </div>
   </div>
