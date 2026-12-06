@@ -39,6 +39,17 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseExtra = document.getElementById('pause-extra');
+const controlsBtn = document.getElementById('controls-btn');
+const controlsList = document.getElementById('controls-list');
+const startLevelSel = document.getElementById('start-level');
+
+// Nivel inicial elegido en el menú de pausa (se conserva entre partidas)
+let startLevel = parseInt(startLevelSel.value, 10) || 1;
+// Teclas pulsadas y teclas ignoradas hasta su keyup (al reanudar)
+const keysDown = new Set();
+const blockedKeys = new Set();
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
@@ -93,6 +104,11 @@ function merge() {
         board[current.y + r][current.x + c] = current.shape[r][c];
 }
 
+// Intervalo de caída (ms) para un nivel dado
+function speedForLevel(lvl) {
+  return Math.max(100, 1000 - (lvl - 1) * 90);
+}
+
 function clearLines() {
   let cleared = 0;
   for (let r = ROWS - 1; r >= 0; r--) {
@@ -106,8 +122,8 @@ function clearLines() {
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
-    dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+    level = startLevel + Math.floor(lines / 10); // nunca baja del nivel inicial
+    dropInterval = speedForLevel(level);
     updateHUD();
   }
 }
@@ -223,6 +239,8 @@ function endGame() {
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+  resumeBtn.classList.add('hidden');
+  pauseExtra.classList.add('hidden');
   overlay.classList.remove('hidden');
 }
 
@@ -231,12 +249,19 @@ function togglePause() {
   paused = !paused;
   if (!paused) {
     overlay.classList.add('hidden');
+    if (document.activeElement) document.activeElement.blur();
+    // Ignorar las teclas que ya estaban pulsadas hasta que se suelten
+    keysDown.forEach(k => blockedKeys.add(k));
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
     overlayTitle.textContent = 'PAUSA';
     overlayScore.textContent = '';
+    resumeBtn.classList.remove('hidden');
+    pauseExtra.classList.remove('hidden');
+    controlsList.classList.add('hidden');
+    controlsBtn.setAttribute('aria-expanded', 'false');
     overlay.classList.remove('hidden');
   }
 }
@@ -261,12 +286,13 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  level = startLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = speedForLevel(startLevel); // 1000 ms en el nivel 1
   dropAccum = 0;
   lastTime = performance.now();
+  keysDown.forEach(k => blockedKeys.add(k)); // ignorar teclas ya pulsadas al reiniciar
   next = randomPiece();
   spawn();
   updateHUD();
@@ -276,8 +302,15 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
+  keysDown.add(e.code);
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    // Esc dentro del desplegable de nivel solo lo cierra, no reanuda
+    if (e.code === 'Escape' && document.activeElement === startLevelSel) return;
+    if (!e.repeat) togglePause();
+    return;
+  }
   if (paused || gameOver) return;
+  if (blockedKeys.has(e.code)) return; // seguía pulsada al reanudar
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
@@ -300,6 +333,28 @@ document.addEventListener('keydown', e => {
   updateHUD();
 });
 
-restartBtn.addEventListener('click', init);
+document.addEventListener('keyup', e => {
+  keysDown.delete(e.code);
+  blockedKeys.delete(e.code);
+});
+
+// Al perder el foco no llegan los keyup: limpiar para no dejar teclas "pegadas"
+window.addEventListener('blur', () => {
+  keysDown.clear();
+  blockedKeys.clear();
+});
+
+restartBtn.addEventListener('click', () => {
+  if (document.activeElement) document.activeElement.blur();
+  init();
+});
+resumeBtn.addEventListener('click', togglePause);
+controlsBtn.addEventListener('click', () => {
+  const open = controlsList.classList.toggle('hidden') === false;
+  controlsBtn.setAttribute('aria-expanded', String(open));
+});
+startLevelSel.addEventListener('change', () => {
+  startLevel = parseInt(startLevelSel.value, 10) || 1;
+});
 
 init();
