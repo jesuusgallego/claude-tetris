@@ -4,16 +4,76 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
-const COLORS = [
-  null,
-  '#4dd0e1', // I - cyan
-  '#ffd54f', // O - yellow
-  '#ba68c8', // T - purple
-  '#81c784', // S - green
-  '#e57373', // Z - red
-  '#7986cb', // J - indigo
-  '#ffb74d', // L - orange
-];
+// Cada tema define su paleta (índice 1-7 = tipo de pieza, orden I O T S Z J L),
+// colores de fondo/rejilla y la función que dibuja un bloque.
+const THEMES = {
+  retro: {
+    colors: [null, '#4dd0e1', '#ffd54f', '#ba68c8', '#81c784', '#e57373', '#7986cb', '#ffb74d'],
+    bg: '#1a1a25',
+    grid: '#22222e',
+    drawBlock(context, x, y, color, size) {
+      context.fillStyle = color;
+      context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
+      // brillo superior
+      context.fillStyle = 'rgba(255,255,255,0.12)';
+      context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+    },
+  },
+  neon: {
+    colors: [null, '#00f0ff', '#fff200', '#d400ff', '#39ff14', '#ff073a', '#4d6bff', '#ff9100'],
+    bg: '#000000',
+    grid: '#12121a',
+    drawBlock(context, x, y, color, size) {
+      const px = x * size + 3, py = y * size + 3, s = size - 6;
+      context.shadowColor = color;
+      context.shadowBlur = 12;
+      context.fillStyle = color + '55'; // relleno translúcido
+      context.fillRect(px, py, s, s);
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.strokeRect(px, py, s, s);
+    },
+  },
+  pastel: {
+    colors: [null, '#a8e6ef', '#fff3b0', '#e0bbf0', '#b9f0c4', '#ffb3ba', '#b5c0f5', '#ffd3a5'],
+    bg: '#f6f1ee',
+    grid: '#e6dfdb',
+    drawBlock(context, x, y, color, size) {
+      roundRectPath(context, x * size + 2, y * size + 2, size - 4, size - 4, size * 0.28);
+      context.fillStyle = color;
+      context.fill();
+      context.strokeStyle = 'rgba(255,255,255,0.7)';
+      context.lineWidth = 1.5;
+      context.stroke();
+    },
+  },
+  pixel: {
+    colors: [null, '#29c5d6', '#f2c200', '#9c3fc0', '#3fae4a', '#d63a3a', '#4a5bd1', '#f08a1c'],
+    bg: '#14101f',
+    grid: '#1d1830',
+    drawBlock(context, x, y, color, size) {
+      const px = x * size, py = y * size;
+      const p = Math.max(2, Math.floor(size / 6)); // tamaño del "píxel" de textura
+      context.fillStyle = color;
+      context.fillRect(px + 1, py + 1, size - 2, size - 2);
+      // textura de damero con píxeles algo más oscuros
+      context.fillStyle = 'rgba(0,0,0,0.18)';
+      for (let i = 1; i < 5; i++)
+        for (let j = 1; j < 5; j++)
+          if ((i + j) % 2 === 0) context.fillRect(px + i * p, py + j * p, p, p);
+      // bisel claro (arriba/izquierda) y oscuro (abajo/derecha)
+      context.fillStyle = 'rgba(255,255,255,0.45)';
+      context.fillRect(px + 1, py + 1, size - 2, p - 1);
+      context.fillRect(px + 1, py + 1, p - 1, size - 2);
+      context.fillStyle = 'rgba(0,0,0,0.45)';
+      context.fillRect(px + 1, py + size - p, size - 2, p - 1);
+      context.fillRect(px + size - p, py + 1, p - 1, size - 2);
+    },
+  },
+};
+
+const THEME_KEY = 'tetris-tema';
+let theme = THEMES.retro;
 
 const PIECES = [
   null,
@@ -53,6 +113,7 @@ const maxLinesEl = document.getElementById('max-lines');
 const resetRecordsBtn = document.getElementById('reset-records-btn');
 const nameForm = document.getElementById('name-form');
 const nameInput = document.getElementById('name-input');
+const themeSelect = document.getElementById('theme-select');
 
 const RECORDS_KEY = 'tetris-records';
 const TOP_SIZE = 5;
@@ -265,20 +326,41 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
+function roundRectPath(context, x, y, w, h, r) {
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
+  context.save(); // aísla globalAlpha, sombras y estilos del tema
   context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
-  context.globalAlpha = 1;
+  theme.drawBlock(context, x, y, theme.colors[colorIndex], size);
+  context.restore();
+}
+
+// Aplica un tema sin recargar: fondos, preferencia en localStorage y redibujado
+function applyTheme(key) {
+  if (!THEMES[key]) key = 'retro';
+  theme = THEMES[key];
+  canvas.style.background = theme.bg;
+  nextCanvas.style.background = theme.bg;
+  themeSelect.value = key;
+  try { localStorage.setItem(THEME_KEY, key); } catch (e) { /* sin almacenamiento */ }
+  // en pausa o game over el loop está detenido: redibujar a mano
+  if (current) {
+    draw();
+    drawNext();
+  }
 }
 
 function drawGrid() {
-  ctx.strokeStyle = '#22222e';
+  ctx.strokeStyle = theme.grid;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -479,8 +561,18 @@ resetRecordsBtn.addEventListener('click', () => {
   renderRecords();
 });
 
-// Pantalla de inicio: se prepara la partida pero no arranca hasta pulsar "Jugar"
+themeSelect.addEventListener('change', () => {
+  applyTheme(themeSelect.value);
+  themeSelect.blur(); // evita que el select capture flechas y espacio
+});
+
 init();
+
+let temaGuardado = 'retro';
+try { temaGuardado = localStorage.getItem(THEME_KEY) || 'retro'; } catch (e) { /* ignorar */ }
+applyTheme(temaGuardado);
+
+// Pantalla de inicio: la partida ya está preparada por init(), pero no arranca hasta pulsar "Jugar"
 cancelAnimationFrame(animId);
 inStart = true;
 draw();

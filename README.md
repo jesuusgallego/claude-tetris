@@ -87,6 +87,10 @@ Después abre `http://localhost:8000` en el navegador.
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P` o `Esc` | Pausar / reanudar (abre el menú de pausa: reanudar, reiniciar, ver controles y nivel inicial) |
 
+### Temas visuales
+
+El selector **THEME** del panel lateral cambia la apariencia sin recargar: **Retro**, **Neon** (glow con `shadowBlur`), **Pastel** (bordes redondeados) y **Pixel art** (textura por bloque). La preferencia se guarda en `localStorage` (clave `tetris-tema`). Cada tema se define en el objeto `THEMES` de `game.js`.
+
 ---
 
 ## Cómo funciona
