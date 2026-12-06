@@ -86,6 +86,10 @@ Después abre `http://localhost:8000` en el navegador.
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P`       | Pausar / reanudar                 |
 
+### Skins
+
+El selector `SKIN` del panel lateral cambia la apariencia al instante (también en pausa): **Retro** (bloques planos), **Neon** (fondo negro con glow), **Pastel** (colores suaves y bloques redondeados) y **Pixel art** (textura de píxeles). La elección se guarda en `localStorage` (`tetris-skin`). Las skins se definen en el objeto `SKINS` de `game.js`.
+
 ---
 
 ## Cómo funciona
