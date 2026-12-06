@@ -46,13 +46,105 @@ const pauseRestartBtn = document.getElementById('pause-restart-btn');
 const controlsBtn = document.getElementById('controls-btn');
 const backBtn = document.getElementById('back-btn');
 const startLevelSelect = document.getElementById('start-level');
+const recordsBox = document.getElementById('records-box');
+const recordsList = document.getElementById('records-list');
+const bestComboEl = document.getElementById('best-combo');
+const maxLinesEl = document.getElementById('max-lines');
+const resetRecordsBtn = document.getElementById('reset-records-btn');
+const nameForm = document.getElementById('name-form');
+const nameInput = document.getElementById('name-input');
+
+const RECORDS_KEY = 'tetris-records';
+const TOP_SIZE = 5;
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId, inputLockUntil = 0;
+let combo, sessionBestCombo, inStart, pendingEntry, highlightIdx;
 // Nivel inicial elegido en el menú de pausa; persiste entre partidas (init no lo reinicia)
 let startLevel = 1;
 
 function intervalForLevel(lvl) {
   return Math.max(100, 1000 - (lvl - 1) * 90);
+}
+
+// ---- Records (localStorage) ----
+function loadRecords() {
+  const empty = { top: [], bestCombo: 0, maxLines: 0 };
+  try {
+    const data = JSON.parse(localStorage.getItem(RECORDS_KEY));
+    if (!data || !Array.isArray(data.top)) return empty;
+    return {
+      top: data.top
+        .filter(e => e && Number.isFinite(e.score))
+        .slice(0, TOP_SIZE),
+      bestCombo: Number(data.bestCombo) || 0,
+      maxLines: Number(data.maxLines) || 0,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function saveRecords(records) {
+  try {
+    localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+  } catch {
+    // localStorage no disponible: los records no se persisten
+  }
+}
+
+function qualifiesForTop(records, pts) {
+  if (pts <= 0) return false;
+  return records.top.length < TOP_SIZE || pts > records.top[records.top.length - 1].score;
+}
+
+function renderRecords() {
+  const records = loadRecords();
+  recordsList.replaceChildren();
+  for (let i = 0; i < TOP_SIZE; i++) {
+    const entry = records.top[i];
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    const pts = document.createElement('span');
+    name.className = 'rec-name';
+    pts.className = 'rec-score';
+    name.textContent = entry ? String(entry.name) : '---';
+    pts.textContent = entry ? entry.score.toLocaleString() : '0';
+    li.append(name, pts);
+    if (!entry) li.classList.add('empty');
+    if (i === highlightIdx) li.classList.add('highlight');
+    recordsList.appendChild(li);
+  }
+  bestComboEl.textContent = records.bestCombo;
+  maxLinesEl.textContent = records.maxLines;
+}
+
+function commitPendingEntry() {
+  if (!pendingEntry) return;
+  const records = loadRecords();
+  const name = nameInput.value.trim().slice(0, 10).toUpperCase() || 'ANÓNIMO';
+  let idx = records.top.findIndex(e => pendingEntry.score > e.score);
+  if (idx === -1) idx = records.top.length;
+  records.top.splice(idx, 0, { name, score: pendingEntry.score, lines: pendingEntry.lines });
+  records.top = records.top.slice(0, TOP_SIZE);
+  saveRecords(records);
+  pendingEntry = null;
+  highlightIdx = idx;
+  nameForm.classList.add('hidden');
+  renderRecords();
+}
+
+function showOverlay(title, text, { records = false, form = false, button = 'Reiniciar' } = {}) {
+  overlayTitle.textContent = title;
+  overlayScore.textContent = text;
+  recordsBox.classList.toggle('hidden', !records);
+  nameForm.classList.toggle('hidden', !form);
+  restartBtn.textContent = button;
+  restartBtn.classList.remove('hidden');
+  pauseMenu.classList.add('hidden');
+  controlsView.classList.add('hidden');
+  if (records) renderRecords();
+  overlay.classList.remove('hidden');
+  if (form) nameInput.focus();
 }
 
 function createBoard() {
@@ -117,11 +209,15 @@ function clearLines() {
     }
   }
   if (cleared) {
+    combo++;
+    sessionBestCombo = Math.max(sessionBestCombo, combo);
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
     level = startLevel + Math.floor(lines / 10);
     dropInterval = intervalForLevel(level);
     updateHUD();
+  } else {
+    combo = 0;
   }
 }
 
@@ -234,16 +330,25 @@ function drawNext() {
 function endGame() {
   gameOver = true;
   cancelAnimationFrame(animId);
-  overlayTitle.textContent = 'GAME OVER';
-  overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
-  restartBtn.classList.remove('hidden');
-  pauseMenu.classList.add('hidden');
-  controlsView.classList.add('hidden');
-  overlay.classList.remove('hidden');
+
+  const records = loadRecords();
+  const isTop = qualifiesForTop(records, score);
+  records.bestCombo = Math.max(records.bestCombo, sessionBestCombo);
+  records.maxLines = Math.max(records.maxLines, lines);
+  saveRecords(records);
+
+  highlightIdx = -1;
+  pendingEntry = isTop ? { score, lines } : null;
+  nameInput.value = '';
+  showOverlay(
+    isTop ? '¡NUEVO RÉCORD!' : 'GAME OVER',
+    `Puntuación: ${score.toLocaleString()}`,
+    { records: true, form: isTop }
+  );
 }
 
 function togglePause() {
-  if (gameOver) return;
+  if (gameOver || inStart) return;
   paused = !paused;
   if (!paused) {
     overlay.classList.add('hidden');
@@ -254,12 +359,9 @@ function togglePause() {
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
-    overlayTitle.textContent = 'PAUSA';
-    overlayScore.textContent = '';
+    showOverlay('PAUSA', '');
     restartBtn.classList.add('hidden');
     pauseMenu.classList.remove('hidden');
-    controlsView.classList.add('hidden');
-    overlay.classList.remove('hidden');
     resumeBtn.focus();
   }
 }
@@ -287,6 +389,11 @@ function init() {
   level = startLevel;
   paused = false;
   gameOver = false;
+  inStart = false;
+  combo = 0;
+  sessionBestCombo = 0;
+  pendingEntry = null;
+  highlightIdx = -1;
   dropInterval = intervalForLevel(startLevel);
   dropAccum = 0;
   lastTime = performance.now();
@@ -303,6 +410,8 @@ function init() {
 
 document.addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') {
+    // En la pantalla de inicio no hay partida que pausar
+    if (inStart) return;
     // En la vista de controles, Escape vuelve al menú en lugar de reanudar
     if (paused && !controlsView.classList.contains('hidden')) {
       showControls(false);
@@ -312,7 +421,7 @@ document.addEventListener('keydown', e => {
     return;
   }
   // Con el menú abierto el juego queda bloqueado
-  if (paused || gameOver) return;
+  if (paused || gameOver || inStart) return;
   if (performance.now() < inputLockUntil) { e.preventDefault(); return; }
   switch (e.code) {
     case 'ArrowLeft':
@@ -342,7 +451,10 @@ function showControls(show) {
   (show ? backBtn : controlsBtn).focus();
 }
 
-restartBtn.addEventListener('click', init);
+restartBtn.addEventListener('click', () => {
+  commitPendingEntry();
+  init();
+});
 pauseRestartBtn.addEventListener('click', init);
 resumeBtn.addEventListener('click', togglePause);
 controlsBtn.addEventListener('click', () => showControls(true));
@@ -351,4 +463,25 @@ startLevelSelect.addEventListener('change', () => {
   startLevel = parseInt(startLevelSelect.value, 10);
 });
 
+nameForm.addEventListener('submit', e => {
+  e.preventDefault();
+  commitPendingEntry();
+});
+
+resetRecordsBtn.addEventListener('click', () => {
+  if (!confirm('¿Borrar todos los records?')) return;
+  try {
+    localStorage.removeItem(RECORDS_KEY);
+  } catch {
+    // sin localStorage no hay nada que borrar
+  }
+  highlightIdx = -1;
+  renderRecords();
+});
+
+// Pantalla de inicio: se prepara la partida pero no arranca hasta pulsar "Jugar"
 init();
+cancelAnimationFrame(animId);
+inStart = true;
+draw();
+showOverlay('CLAUDE TETRIS', '', { records: true, button: 'Jugar' });
