@@ -39,7 +39,80 @@ const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
+const nameForm = document.getElementById('name-form');
+const nameInput = document.getElementById('name-input');
+const recordMsg = document.getElementById('record-msg');
+const recordsSection = document.getElementById('records');
+const recordsList = document.getElementById('records-list');
+const bestComboEl = document.getElementById('best-combo');
+const maxLinesEl = document.getElementById('max-lines');
+const resetBtn = document.getElementById('reset-btn');
 
+// ---- Records (localStorage) ----
+const STORAGE_KEY = 'claude-tetris-records';
+const MAX_RECORDS = 5;
+
+function loadRecords() {
+  const empty = { scores: [], bestCombo: 0, maxLines: 0 };
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (!data || !Array.isArray(data.scores)) return empty;
+    return {
+      scores: data.scores
+        .filter(e => e && Number.isFinite(e.score))
+        .map(e => ({ ...e, name: String(e.name ?? 'Anónimo') }))
+        .slice(0, MAX_RECORDS),
+      bestCombo: Number(data.bestCombo) || 0,
+      maxLines: Number(data.maxLines) || 0,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function saveRecords() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch { /* almacenamiento no disponible: se ignora */ }
+}
+
+// Posición (0-based) que ocuparía una puntuación, o -1 si no entra en el top.
+function rankFor(value) {
+  if (value <= 0) return -1;
+  let i = records.scores.findIndex(e => value > e.score);
+  if (i === -1) i = records.scores.length;
+  return i < MAX_RECORDS ? i : -1;
+}
+
+function renderRecords(highlight = -1, preview = null) {
+  const list = records.scores.slice();
+  if (preview) list.splice(highlight, 0, preview);
+  recordsList.replaceChildren();
+  for (let i = 0; i < MAX_RECORDS; i++) {
+    const li = document.createElement('li');
+    const e = list[i];
+    if (e) {
+      const pos = document.createElement('span');
+      pos.textContent = i + 1;
+      const name = document.createElement('span');
+      name.className = 'rec-name';
+      name.textContent = e.name;
+      const sc = document.createElement('span');
+      sc.textContent = e.score.toLocaleString();
+      li.append(pos, name, sc);
+      if (i === highlight) li.classList.add('highlight');
+    } else {
+      li.className = 'empty';
+      li.textContent = `${i + 1}. ---`;
+    }
+    recordsList.appendChild(li);
+  }
+  bestComboEl.textContent = records.bestCombo;
+  maxLinesEl.textContent = records.maxLines;
+}
+
+let records = loadRecords();
+let pendingRank = -1, started = false, combo = 0, bestComboRun = 0;
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
 function createBoard() {
@@ -104,11 +177,15 @@ function clearLines() {
     }
   }
   if (cleared) {
+    combo++;
+    bestComboRun = Math.max(bestComboRun, combo);
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
     level = Math.floor(lines / 10) + 1;
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
     updateHUD();
+  } else {
+    combo = 0;
   }
 }
 
@@ -223,11 +300,52 @@ function endGame() {
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+
+  records.bestCombo = Math.max(records.bestCombo, bestComboRun);
+  records.maxLines = Math.max(records.maxLines, lines);
+  saveRecords();
+
+  pendingRank = rankFor(score);
+  if (pendingRank >= 0) {
+    recordMsg.textContent = `¡Nuevo récord! Puesto #${pendingRank + 1}`;
+    nameForm.classList.remove('hidden');
+    renderRecords(pendingRank, { name: '...', score });
+    nameInput.value = '';
+  } else {
+    nameForm.classList.add('hidden');
+    renderRecords();
+  }
+  recordsSection.classList.remove('hidden');
+  restartBtn.textContent = 'Reiniciar';
   overlay.classList.remove('hidden');
+  if (pendingRank >= 0) nameInput.focus();
+}
+
+function commitRecord() {
+  if (pendingRank < 0) return;
+  const name = nameInput.value.trim().slice(0, 12) || 'Anónimo';
+  records.scores.splice(pendingRank, 0, { name, score, lines });
+  records.scores = records.scores.slice(0, MAX_RECORDS);
+  saveRecords();
+  renderRecords(pendingRank);
+  pendingRank = -1;
+  nameForm.classList.add('hidden');
+}
+
+function showStartScreen() {
+  overlayTitle.textContent = 'TETRIS';
+  overlayTitle.classList.add('start');
+  overlayScore.textContent = '';
+  nameForm.classList.add('hidden');
+  recordsSection.classList.remove('hidden');
+  renderRecords();
+  restartBtn.textContent = 'Jugar';
+  overlay.classList.remove('hidden');
+  restartBtn.focus();
 }
 
 function togglePause() {
-  if (gameOver) return;
+  if (gameOver || !started) return;
   paused = !paused;
   if (!paused) {
     overlay.classList.add('hidden');
@@ -237,6 +355,9 @@ function togglePause() {
     cancelAnimationFrame(animId);
     overlayTitle.textContent = 'PAUSA';
     overlayScore.textContent = '';
+    recordsSection.classList.add('hidden');
+    nameForm.classList.add('hidden');
+    restartBtn.textContent = 'Reiniciar';
     overlay.classList.remove('hidden');
   }
 }
@@ -258,6 +379,11 @@ function loop(ts) {
 }
 
 function init() {
+  commitRecord();
+  started = true;
+  combo = 0;
+  bestComboRun = 0;
+  overlayTitle.classList.remove('start');
   board = createBoard();
   score = 0;
   lines = 0;
@@ -276,8 +402,9 @@ function init() {
 }
 
 document.addEventListener('keydown', e => {
+  if (e.target === nameInput) return;
   if (e.code === 'KeyP') { togglePause(); return; }
-  if (paused || gameOver) return;
+  if (!started || paused || gameOver) return;
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
@@ -302,4 +429,32 @@ document.addEventListener('keydown', e => {
 
 restartBtn.addEventListener('click', init);
 
-init();
+nameForm.addEventListener('submit', e => {
+  e.preventDefault();
+  commitRecord();
+  restartBtn.focus();
+});
+
+resetBtn.addEventListener('click', () => {
+  if (!confirm('¿Borrar todos los records?')) return;
+  records = { scores: [], bestCombo: 0, maxLines: 0 };
+  saveRecords();
+  pendingRank = gameOver ? rankFor(score) : -1;
+  if (pendingRank >= 0) {
+    recordMsg.textContent = `¡Nuevo récord! Puesto #${pendingRank + 1}`;
+    renderRecords(pendingRank, { name: '...', score });
+  } else {
+    nameForm.classList.add('hidden');
+    renderRecords();
+  }
+});
+
+// Estado inicial: pantalla de inicio con la tabla de records
+board = createBoard();
+paused = false;
+gameOver = false;
+next = randomPiece();
+current = randomPiece();
+draw();
+drawNext();
+showStartScreen();
