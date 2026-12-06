@@ -43,6 +43,8 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Menú de pausa** (`P` o `Esc`) con: Reanudar, Reiniciar, Ver controles y selector de **Nivel inicial** (1–10, se aplica a la próxima partida). Mientras está abierto los controles del juego quedan bloqueados, y al reanudar se ignoran las teclas que siguieran pulsadas hasta soltarlas.
 - **Game Over** con opción de reinicio.
+- **Tabla de records local**: top 5 en `localStorage` (clave `tetris-records`) con nombre, puntuación, líneas y nivel, más el mejor combo y el máximo de líneas. Se muestra en la pantalla de inicio y en el Game Over (donde se pide el nombre si la puntuación entra en el top y se resalta su fila). Un botón con confirmación borra los records.
+- **Pantalla de inicio**: el juego no arranca solo; pulsa `Jugar` o `Enter`.
 
 ---
 
@@ -86,6 +88,7 @@ Después abre `http://localhost:8000` en el navegador.
 | `↓`       | Soft drop (bajar más rápido)      |
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P` / `Esc` | Pausar / reanudar (abre el menú de pausa) |
+| `Enter`   | Empezar partida (pantalla de inicio) |
 
 ---
 

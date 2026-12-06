@@ -39,6 +39,8 @@
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
             <li><kbd>P</kbd> / <kbd>Esc</kbd> pausa</li>
+            <li><kbd>P</kbd> pausa</li>
+            <li><kbd>Enter</kbd> jugar (inicio)</li>
           </ul>
         </div>
       </aside>
@@ -49,6 +51,13 @@
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
         <button id="resume-btn" class="hidden">Reanudar</button>
+        <div id="overlay-extra">
+          <div id="overlay-records" class="records"></div>
+          <div id="name-form" class="name-form hidden">
+            <input id="name-input" type="text" maxlength="12" placeholder="Tu nombre" autocomplete="off" />
+            <button id="save-name-btn" type="button">Guardar</button>
+          </div>
+        </div>
         <button id="restart-btn">Reiniciar</button>
         <div id="pause-extra" class="hidden">
           <button id="controls-btn" aria-expanded="false" aria-controls="controls-list">Ver controles</button>
@@ -68,6 +77,21 @@
             </select>
           </label>
           <span class="hint">Se aplica en la próxima partida</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+      <div class="overlay-box">
+        <p class="start-title">RECORDS</p>
+        <div id="start-records" class="records"></div>
+        <button id="play-btn" type="button">Jugar</button>
+        <p class="hint">o pulsa <kbd>Enter</kbd></p>
+        <button id="reset-btn" class="link-btn" type="button">Borrar records</button>
+        <div id="reset-confirm" class="hidden">
+          <span class="hint">¿Borrar todos los records?</span>
+          <button id="reset-yes-btn" class="link-btn" type="button">Sí</button>
+          <button id="reset-no-btn" class="link-btn" type="button">No</button>
         </div>
       </div>
     </div>
