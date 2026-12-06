@@ -162,3 +162,94 @@ kbd {
 #restart-btn:hover {
   background: #9bbdff;
 }
+
+/* ---- Records ---- */
+.hidden {
+  display: none !important;
+}
+
+.start-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: #7aa2f7;
+}
+
+.records-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #555570;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.records-table {
+  border-collapse: collapse;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 13px;
+  color: #aaa;
+  margin: 0 auto;
+}
+
+.records-table td {
+  padding: 3px 8px;
+  text-align: left;
+}
+
+.records-table tr.highlight {
+  background: rgba(255, 213, 79, 0.18);
+  color: #ffd54f;
+  font-weight: 700;
+}
+
+.records-stats {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #888;
+}
+
+.name-form {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.name-form input {
+  width: 140px;
+  padding: 6px 8px;
+  background: #1a1a25;
+  color: #e0e0e0;
+  border: 1px solid #3a3a5a;
+  border-radius: 4px;
+  user-select: text;
+}
+
+#play-btn, #save-name-btn {
+  background: #7aa2f7;
+  color: #0f0f17;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#play-btn:hover, #save-name-btn:hover {
+  background: #9bbdff;
+}
+
+.hint {
+  font-size: 12px;
+  color: #888;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #e57373;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+}
