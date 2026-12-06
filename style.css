@@ -12,6 +12,9 @@ body {
   --label: #555570;
   --board-bg: #1a1a25;
   --border: #2a2a3a;
+  --muted: #888;
+  --overlay-bg: rgba(10, 10, 20, 0.75);
+  --kbd-bg: #22223a;
 }
 
 body[data-skin="neon"] {
@@ -29,6 +32,9 @@ body[data-skin="pastel"] {
   --label: #a8908c;
   --board-bg: #fdf6f0;
   --border: #e2d3c8;
+  --muted: #7a6a66;
+  --overlay-bg: rgba(243, 233, 225, 0.85);
+  --kbd-bg: #efe2d8;
 }
 
 body[data-skin="pixel"] {
@@ -137,20 +143,20 @@ body {
 
 .controls li {
   font-size: 12px;
-  color: #888;
+  color: var(--muted);
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
 kbd {
-  background: #22223a;
-  border: 1px solid #3a3a5a;
+  background: var(--kbd-bg);
+  border: 1px solid var(--border);
   border-radius: 3px;
   padding: 1px 6px;
   font-size: 11px;
   font-family: inherit;
-  color: #aaa;
+  color: var(--muted);
 }
 
 /* ---- Overlay ---- */
@@ -160,7 +166,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 10, 20, 0.75);
+  background: var(--overlay-bg);
   backdrop-filter: blur(4px);
   border-radius: 4px;
 }
