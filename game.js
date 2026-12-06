@@ -47,6 +47,7 @@ const pauseRestartBtn = document.getElementById('pause-restart-btn');
 const controlsBtn = document.getElementById('controls-btn');
 const backBtn = document.getElementById('back-btn');
 const startLevelSelect = document.getElementById('start-level');
+const skinSelect = document.getElementById('skin-select');
 
 const MAX_START_LEVEL = 10;
 const RESUME_GUARD_MS = 200;
@@ -246,20 +247,118 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
+// ---- Skins ----
+function roundRectPath(context, x, y, w, h, r) {
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + w, y, x + w, y + h, r);
+  context.arcTo(x + w, y + h, x, y + h, r);
+  context.arcTo(x, y + h, x, y, r);
+  context.arcTo(x, y, x + w, y, r);
+  context.closePath();
+}
+
+function drawRetro(context, px, py, s, color) {
+  context.fillStyle = color;
+  context.fillRect(px + 1, py + 1, s - 2, s - 2);
+  context.fillStyle = 'rgba(255,255,255,0.12)';
+  context.fillRect(px + 1, py + 1, s - 2, 4);
+}
+
+function drawNeon(context, px, py, s, color) {
+  context.save();
+  context.shadowColor = color;
+  context.shadowBlur = 14;
+  context.fillStyle = color + '33';
+  context.fillRect(px + 3, py + 3, s - 6, s - 6);
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.strokeRect(px + 3, py + 3, s - 6, s - 6);
+  context.restore();
+}
+
+function drawPastel(context, px, py, s, color) {
+  roundRectPath(context, px + 2, py + 2, s - 4, s - 4, s * 0.3);
+  context.fillStyle = color;
+  context.fill();
+  roundRectPath(context, px + 5, py + 5, s - 10, (s - 10) / 2.5, s * 0.15);
+  context.fillStyle = 'rgba(255,255,255,0.35)';
+  context.fill();
+}
+
+function drawPixel(context, px, py, s, color) {
+  const u = s / 6; // rejilla 6x6 de "píxeles"
+  context.fillStyle = color;
+  context.fillRect(px, py, s, s);
+  // luz arriba/izquierda, sombra abajo/derecha
+  context.fillStyle = 'rgba(255,255,255,0.35)';
+  context.fillRect(px, py, s, u);
+  context.fillRect(px, py, u, s);
+  context.fillStyle = 'rgba(0,0,0,0.35)';
+  context.fillRect(px, py + s - u, s, u);
+  context.fillRect(px + s - u, py, u, s);
+  // patrón de textura tipo tablero
+  context.fillStyle = 'rgba(0,0,0,0.18)';
+  for (let i = 1; i < 5; i++)
+    for (let j = 1; j < 5; j++)
+      if ((i + j) % 2 === 0) context.fillRect(px + i * u, py + j * u, u, u);
+  context.fillStyle = 'rgba(255,255,255,0.5)';
+  context.fillRect(px + u, py + u, u, u);
+}
+
+const SKINS = {
+  retro: {
+    name: 'Retro',
+    colors: COLORS,
+    boardBg: '#1a1a25',
+    grid: '#22222e',
+    draw: drawRetro,
+  },
+  neon: {
+    name: 'Neon',
+    colors: [null, '#00f0ff', '#ffee00', '#d400ff', '#39ff14', '#ff1744', '#2979ff', '#ff9100'],
+    boardBg: '#000000',
+    grid: '#12121a',
+    draw: drawNeon,
+  },
+  pastel: {
+    name: 'Pastel',
+    colors: [null, '#a8e6e2', '#fff1b8', '#d9b8f0', '#b8e8c0', '#f8b8c0', '#b8c6f0', '#fcd3a8'],
+    boardBg: '#fdf6f0',
+    grid: '#efe4da',
+    draw: drawPastel,
+  },
+  pixel: {
+    name: 'Pixel art',
+    colors: [null, '#29b6d6', '#f2c230', '#9c4dcc', '#4caf50', '#d84343', '#4a5fc1', '#f08a24'],
+    boardBg: '#101018',
+    grid: '#1c1c28',
+    draw: drawPixel,
+  },
+};
+
+const SKIN_KEY = 'tetris-skin';
+let skin = SKINS.retro;
+
+function applySkin(id) {
+  if (!SKINS[id]) id = 'retro';
+  skin = SKINS[id];
+  canvas.style.background = skin.boardBg;
+  nextCanvas.style.background = skin.boardBg;
+  skinSelect.value = id;
+  try { localStorage.setItem(SKIN_KEY, id); } catch (e) { /* almacenamiento no disponible */ }
+  if (current) { draw(); drawNext(); }
+}
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
-  const color = COLORS[colorIndex];
   context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  skin.draw(context, x * size, y * size, size, skin.colors[colorIndex]);
   context.globalAlpha = 1;
 }
 
 function drawGrid() {
-  ctx.strokeStyle = '#22222e';
+  ctx.strokeStyle = skin.grid;
   ctx.lineWidth = 0.5;
   for (let c = 1; c < COLS; c++) {
     ctx.beginPath();
@@ -498,6 +597,15 @@ resetBtn.addEventListener('click', () => {
     renderRecords();
   }
 });
+
+skinSelect.addEventListener('change', () => {
+  applySkin(skinSelect.value);
+  skinSelect.blur(); // evita que las flechas cambien el selector durante el juego
+});
+
+let savedSkin = 'retro';
+try { savedSkin = localStorage.getItem(SKIN_KEY) || 'retro'; } catch (e) { /* ignorar */ }
+applySkin(savedSkin);
 
 // Estado inicial: pantalla de inicio con la tabla de records
 board = createBoard();
