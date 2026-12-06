@@ -90,6 +90,10 @@ Después abre `http://localhost:8000` en el navegador.
 | `P` / `Esc` | Pausar / reanudar (abre el menú de pausa) |
 | `Enter`   | Empezar partida (pantalla de inicio) |
 
+### Skins
+
+El selector `SKIN` del panel lateral cambia la apariencia al instante (también en pausa): **Retro** (bloques planos), **Neon** (fondo negro con glow), **Pastel** (colores suaves y bloques redondeados) y **Pixel art** (textura de píxeles). La elección se guarda en `localStorage` (`tetris-skin`). Las skins se definen en el objeto `SKINS` de `game.js`.
+
 ---
 
 ## Cómo funciona
